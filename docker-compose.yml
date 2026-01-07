@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  neurovoxel:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: neurovoxel:latest
+    container_name: neurovoxel-agent
+
+    ports:
+      - "7860:7860"
+
+    environment:
+      - GRADIO_SERVER_NAME=0.0.0.0
+      - GRADIO_SERVER_PORT=7860
+      - HF_HOME=/app/cache/huggingface
+      - TORCH_HOME=/app/cache/torch
+
+    volumes:
+      # Optional: Mount local cache to persist model downloads
+      - ./cache:/app/cache
+      # Optional: Mount examples
+      - ./examples:/app/examples:ro
+
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7860/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+    restart: unless-stopped
+
+    stdin_open: true
+    tty: true
+
+# Optional: Add a monitoring service
+  # gpu-monitor:
+  #   image: nvidia/cuda:12.1.0-base-ubuntu20.04
+  #   container_name: gpu-monitor
+  #   command: watch -n 1 nvidia-smi
+  #   deploy:
+  #     resources:
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+
+networks:
+  default:
+    name: neurovoxel-network
